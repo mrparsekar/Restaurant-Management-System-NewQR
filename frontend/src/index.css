@@ -1,0 +1,224 @@
+@import 'tailwindcss';
+
+/*
+ * One outlet, two very different surfaces: a phone in a waiter's hand at night on
+ * a beach, and a printed bill. The tokens below are shared by both so a colour is
+ * never guessed twice.
+ */
+@theme {
+  --color-ink: #0f172a;
+  --color-ink-soft: #1e2a44;
+  --color-cream: #f8f6f0;
+  --color-sand: #f5b942;
+  --color-sand-deep: #b8801a;
+
+  /* Table states, used by the floor board and the owner's live board. */
+  --color-free: #16a34a;
+  --color-open: #f5b942;
+  --color-billed: #2563eb;
+
+  --color-veg: #16a34a;
+  --color-nonveg: #b91c1c;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Bills are read as columns of digits, so they get a tabular face. */
+  --font-bill: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
+
+  /* The public specials sign, hand-painted beach-shack style. */
+}
+
+@layer base {
+  html {
+    /* Stops iOS zooming when a waiter taps an input. */
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-ink);
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Rubber-band scrolling makes a standalone PWA feel broken. */
+    overscroll-behavior-y: none;
+  }
+
+  /* A double-tap on a qty stepper must not zoom the page. */
+  button,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  /* Every number in the app lines up in its column. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Respect the notch and the home bar in standalone mode. */
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Hides the caret and keyboard on the PIN pad without losing the value. */
+.no-caret {
+  caret-color: transparent;
+}
+
+/* The public specials page: a gentle rise-in for the sign, a slow twinkle on
+   its sparkle accents. Both are neutralised by the reduced-motion rule above. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.animate-rise-in {
+  animation: rise-in 0.7s ease-out both;
+}
+
+.animate-twinkle {
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------------------
+ * Print. The client owns whatever printer they own, so both layouts ship: a
+ * 80mm thermal roll and an A4 sheet. The bill screen sets data-print on <html>
+ * and the same markup serves the guest bill and the kitchen ticket.
+ * ------------------------------------------------------------------------- */
+
+@media print {
+  /* Everything except the sheet itself is chrome, and chrome does not print. */
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .paper {
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* A line item must never be split across a page or a tear-off. */
+  tr,
+  .keep-together {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a {
+    text-decoration: none;
+    color: #000;
+  }
+
+  /* The QR is the one thing that must keep its ink. */
+  img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* 80mm roll: 72mm of printable width once the feed margins are taken off. */
+@media print {
+  html[data-print='receipt'] {
+    font-size: 11px;
+  }
+
+  html[data-print='receipt'] .paper {
+    width: 72mm !important;
+    font-family: var(--font-bill);
+    line-height: 1.35;
+  }
+
+  html[data-print='receipt'] .a4-only {
+    display: none !important;
+  }
+
+  html[data-print='a4'] .paper {
+    width: 100% !important;
+    max-width: 180mm !important;
+    font-size: 12pt;
+  }
+
+  html[data-print='a4'] .receipt-only {
+    display: none !important;
+  }
+
+  /*
+   * The price sign-off sheet is ~420 lines. Two columns on A4 keeps it to a few
+   * pages the owner will actually carry around the restaurant, and a section
+   * heading never ends up alone at the foot of a column.
+   */
+  html[data-print='a4'] .price-sheet {
+    columns: 2;
+    column-gap: 8mm;
+    font-size: 8.5pt;
+  }
+
+  .price-sheet h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
+
+/*
+ * @page cannot be scoped by a selector, so the roll gets a named page instead.
+ * Browsers without support for the `page` property fall back to the sheet
+ * margins below, and the 72mm content width above still keeps the bill on the
+ * roll - it just wastes the paper the driver thinks it has.
+ */
+@page {
+  size: auto;
+  margin: 10mm;
+}
+
+@page receipt {
+  size: 80mm auto;
+  margin: 4mm;
+}
+
+html[data-print='receipt'] .paper {
+  page: receipt;
+}
+
